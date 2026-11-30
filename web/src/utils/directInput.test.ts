@@ -74,7 +74,7 @@ test('직접 입력 결과는 규칙 연결 전이라 값이 있어도 ?', () =>
 test('직접 입력 영역은 서류 안내와 저장 안 함 안내를 보여줌', () => {
   const housing = POLICIES_DATA.find((p) => p.id === '1');
   assert.ok(housing);
-  const html = renderToStaticMarkup(createElement(DirectInputSection, { policy: housing }));
+  const html = renderToStaticMarkup(createElement(DirectInputSection, { policy: housing, values: {}, onChange: () => undefined }));
   assert.ok(html.includes(DIRECT_INPUT_NOTICE));
   assert.ok(html.includes('월세액'));
   assert.ok(html.includes('임대차계약서'));
@@ -82,7 +82,7 @@ test('직접 입력 영역은 서류 안내와 저장 안 함 안내를 보여�
 
   const noInput = POLICIES_DATA.find((p) => !(p.directInputFieldIds ?? []).length);
   assert.ok(noInput);
-  assert.equal(renderToStaticMarkup(createElement(DirectInputSection, { policy: noInput })), '');
+  assert.equal(renderToStaticMarkup(createElement(DirectInputSection, { policy: noInput, values: {}, onChange: () => undefined })), '');
 });
 
 test('전자지갑의 지갑 밖 서류 목록은 14종을 모두 보여줌', () => {

@@ -3,6 +3,7 @@ import type { RegionMatch } from './regionMatch';
 import { analyzeRuleChange, buildCriteriaRows, profileToInputs } from './ruleEngine';
 import { walletInputs } from './walletAnswers';
 import type { WalletFacts } from '../data/virtualWallet';
+import type { RuleInputs } from './ruleTypes';
 import {
   CriteriaResult,
   CRITERIA_STATUS_LABEL,
@@ -97,14 +98,18 @@ const REGION_NOTE: Record<RegionMatch, string> = {
 export function evaluatePolicyCriteria(
   policy: PolicyItem,
   profile: UserProfile,
-  wallet: WalletFacts | null = null
+  wallet: WalletFacts | null = null,
+  /** 정책 상세의 직접 입력값(화면 메모리). 있으면 내 정보·지갑 값보다 우선한다 */
+  directInputs: RuleInputs = {}
 ): PolicyCriteriaRow[] {
   // Supabase 정책은 검수 완료 규칙으로만 판정한다. 아래 계산은 시연용 예시 정책 전용이다
   if (policy.ruleSet) {
     // 가상 지갑을 켜면 지갑의 사실로 직접 입력 항목까지 채운다(메모리에서만)
-    const inputs = wallet
-      ? { ...profileToInputs(profile), ...walletInputs(wallet, policy.ruleSet.rules) }
-      : profileToInputs(profile);
+    const inputs: RuleInputs = {
+      ...profileToInputs(profile),
+      ...(wallet ? walletInputs(wallet, policy.ruleSet.rules) : {}),
+      ...directInputs,
+    };
     return buildCriteriaRows(policy.ruleSet, inputs);
   }
 
