@@ -110,9 +110,9 @@ export const VIRTUAL_PERSONAS: readonly WalletFacts[] = [
   {
     id: 'persona-a',
     name: '가상 인물 A',
-    summary: '천안 거주 4학년 대학생, 만 24세, 부모님과 함께 삶, 졸업예정',
+    summary: '천안 거주 4학년 대학생, 만 23세, 부모님과 함께 삶, 졸업예정',
     profile: {
-      age: 24,
+      age: 23,
       status: '대학 재학',
       residence: '충청남도 천안시',
       schoolRegion: '충청남도 천안시',
@@ -145,7 +145,7 @@ export const VIRTUAL_PERSONAS: readonly WalletFacts[] = [
     examDate: '2026-03-14',
     examAfterMoveIn: true,
     militaryMonths: 0,
-    birthYear: 2002,
+    birthYear: 2003,
     welfare: '해당 없음',
     householdMedianPct: 110,
     familyMedianPct: 110,
