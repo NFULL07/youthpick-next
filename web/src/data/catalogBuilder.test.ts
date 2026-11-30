@@ -5,7 +5,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DirectInputSection } from '../components/DirectInputSection';
 import { DEFAULT_USER_PROFILE } from './policies';
-import { getDirectInputItemsForPolicy, getDirectInputResult, getDocsForItem, getInputSpec } from '../utils/directInput';
+import {
+  directValuesToInputs,
+  getDirectInputItemsForPolicy,
+  getDirectInputResult,
+  getDocsForItem,
+  getInputSpec,
+  rawValueOfItem,
+} from '../utils/directInput';
 import { analyzeLifeChangeImpacts, evaluatePolicyCriteria, getRecommendedPoliciesForProfile } from '../utils/policyEngine';
 import { buildPolicies, buildRegionNames, noticeStatus, toDateKey } from './catalogBuilder';
 import { PolicyDetailPage } from '../pages/PolicyDetailPage';
@@ -147,10 +154,10 @@ test('직접 입력 항목: 내 정보로 채울 수 없는 규칙 항목만, �
   const house = getInputSpec(items.find((i) => i.fieldId === 'homeownership_status')!);
   assert.deepEqual(house?.kind === 'select' && house.options, ['무주택', '주택 소유(분양권·입주권 포함)', '모름']);
 
-  const html = renderToStaticMarkup(createElement(DirectInputSection, { policy: c1 }));
+  const html = renderToStaticMarkup(createElement(DirectInputSection, { policy: c1, values: {}, onChange: () => undefined }));
   assert.ok(html.includes('부모와 따로 살고 있나요?'));
   assert.ok(html.includes('입력한 값은 저장되지 않아요'));
-  assert.equal(renderToStaticMarkup(createElement(DirectInputSection, { policy: find('B4') })), '');
+  assert.equal(renderToStaticMarkup(createElement(DirectInputSection, { policy: find('B4'), values: {}, onChange: () => undefined })), '');
 });
 
 test('지역 코드 이름: 자치구는 상위 시 이름으로', () => {
@@ -272,4 +279,44 @@ test('근거 링크 이름: 출처 제목이 없으면 "근거 자료"(기사일
   }));
   assert.ok(html.includes('출처 열기'));
   assert.ok(!html.includes('원문 열기'));
+});
+
+test('직접 입력값이 위쪽 조건표에도 반영되고, 카드 판정과 같다', () => {
+  const tableWith = (id: string, values: Record<string, string>) => {
+    const policy = find(id);
+    return evaluatePolicyCriteria(
+      policy,
+      DEFAULT_USER_PROFILE,
+      null,
+      directValuesToInputs(policy.ruleSet!.inputItems, values)
+    );
+  };
+  const resultOf = (rows: ReturnType<typeof tableWith>, item: string) => rows.find((r) => r.item === item)?.result;
+
+  // C1: 입력 전에는 ?, 입력하면 카드와 같은 결과
+  const c1 = find('C1');
+  const values = { independent_residence: '예', homeownership_status: '무주택', monthly_rent_amount: '600000' };
+  const filled = tableWith('C1', values);
+  assert.equal(resultOf(tableWith('C1', {}), '월세액'), '?');
+  assert.equal(resultOf(filled, '부모와 별도 거주 여부'), 'O');
+  assert.equal(resultOf(filled, '무주택 여부'), 'O');
+  assert.equal(resultOf(filled, '월세액'), 'O');
+  assert.equal(resultOf(tableWith('C1', { monthly_rent_amount: '800,000' }), '월세액'), 'X');
+  assert.equal(resultOf(tableWith('C1', { independent_residence: '모름' }), '부모와 별도 거주 여부'), '?');
+  for (const item of c1.ruleSet!.inputItems) {
+    const raw = rawValueOfItem(item, values);
+    if (!raw) continue;
+    assert.equal(resultOf(filled, item.label), getDirectInputResult(raw, item).result, item.inputKey);
+  }
+
+  // A3: '본인 또는 부모' 묶음. 본인 주민등록이 경기도여도 부모 주민등록을 넣으면 묶음 줄이 바뀐다
+  const a3Row = '주민등록 시·군 / 직계존속(부모 등) 주민등록 시·군';
+  assert.equal(resultOf(tableWith('A3', {}), a3Row), '?');
+  assert.equal(resultOf(tableWith('A3', { parent_registered_city_code: '충청남도 천안시' }), a3Row), 'O');
+  assert.equal(resultOf(tableWith('A3', { parent_registered_city_code: '그 외 지역' }), a3Row), 'X');
+
+  // 빈 값·공백은 미입력
+  assert.deepEqual(directValuesToInputs(c1.ruleSet!.inputItems, { monthly_rent_amount: '  ' }), {});
+  // 입력값을 넘기지 않으면 예전과 같다
+  assert.deepEqual(evaluatePolicyCriteria(c1, DEFAULT_USER_PROFILE), tableWith('C1', {}));
 });

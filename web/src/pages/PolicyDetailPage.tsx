@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bookmark, MessageCircle } from 'lucide-react';
 import { CRITERIA_RESULT_STYLE, OfficialLink, PolicyItem, RouteId, UserProfile } from '../types/policy';
 import { evaluatePolicyCriteria } from '../utils/policyEngine';
 import { DirectInputSection } from '../components/DirectInputSection';
 import { useVirtualWallet } from '../utils/virtualWalletContext';
 import { walletPresetValues } from '../utils/walletAnswers';
+import { directValuesToInputs } from '../utils/directInput';
 
 interface PolicyDetailPageProps {
   policy: PolicyItem;
@@ -46,7 +47,26 @@ export const PolicyDetailPage: React.FC<PolicyDetailPageProps> = ({
   onAskSherpaAboutPolicy,
 }) => {
   const wallet = useVirtualWallet();
-  const criteriaRows = evaluatePolicyCriteria(policy, profile, wallet);
+  // 직접 입력값은 이 화면의 메모리에만 둔다. 정책이나 지갑이 바뀌면 처음 값(지갑 값 또는 빈 값)으로 돌아간다
+  const inputScope = `${policy.id}:${wallet?.id ?? 'none'}`;
+  const presetValues =
+    wallet && policy.ruleSet
+      ? walletPresetValues(wallet, policy.ruleSet.inputItems, policy.ruleSet.rules)
+      : undefined;
+  const [direct, setDirect] = useState<{ scope: string; values: Record<string, string> } | null>(null);
+  const directValues = direct && direct.scope === inputScope ? direct.values : (presetValues ?? {});
+  const setDirectValue = (key: string, value: string) =>
+    setDirect((prev) => ({
+      scope: inputScope,
+      values: { ...(prev && prev.scope === inputScope ? prev.values : (presetValues ?? {})), [key]: value },
+    }));
+  // 위쪽 조건표도 직접 입력값으로 다시 판정한다(카드와 같은 값)
+  const criteriaRows = evaluatePolicyCriteria(
+    policy,
+    profile,
+    wallet,
+    policy.ruleSet ? directValuesToInputs(policy.ruleSet.inputItems, directValues) : {}
+  );
 
   return (
     <div className="space-y-8">
@@ -243,13 +263,11 @@ export const PolicyDetailPage: React.FC<PolicyDetailPageProps> = ({
 
           {/* 정책이 바뀌면 key로 입력값을 비운다 */}
           <DirectInputSection
-            key={`${policy.id}:${wallet?.id ?? 'none'}`}
+            key={inputScope}
             policy={policy}
-            presetValues={
-              wallet && policy.ruleSet
-                ? walletPresetValues(wallet, policy.ruleSet.inputItems, policy.ruleSet.rules)
-                : undefined
-            }
+            presetValues={presetValues}
+            values={directValues}
+            onChange={setDirectValue}
           />
         </section>
 

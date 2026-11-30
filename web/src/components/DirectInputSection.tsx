@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { FileText, Info } from 'lucide-react';
 import type { DirectInputItem } from '../data/docRequirementTypes';
 import { CRITERIA_RESULT_STYLE, type PolicyItem } from '../types/policy';
@@ -9,12 +9,16 @@ import {
   getDocsForItem,
   getInputSpec,
   inputKeyOfItem,
+  rawValueOfItem,
 } from '../utils/directInput';
 
 interface DirectInputSectionProps {
   policy: PolicyItem;
-  /** 가상 지갑을 켰을 때 미리 채울 값(메모리에서만). 바꾸려면 컴포넌트 key를 바꾼다 */
+  /** 가상 지갑을 켰을 때 미리 채운 값(메모리에서만). 안내 문구를 보일지 정하는 데 쓴다 */
   presetValues?: Record<string, string>;
+  /** 입력값(화면 메모리). 정책 상세가 들고 있어 위쪽 조건표도 같은 값으로 판정한다 */
+  values: Record<string, string>;
+  onChange: (key: string, value: string) => void;
 }
 
 /**
@@ -22,17 +26,18 @@ interface DirectInputSectionProps {
  * 개인정보 규칙: 입력값은 이 컴포넌트 상태(메모리)에만 둔다.
  * 브라우저 저장소·URL·토스트·콘솔에 값을 남기지 않는다.
  */
-export const DirectInputSection: React.FC<DirectInputSectionProps> = ({ policy, presetValues }) => {
+export const DirectInputSection: React.FC<DirectInputSectionProps> = ({
+  policy,
+  presetValues,
+  values,
+  onChange,
+}) => {
   const items = getDirectInputItemsForPolicy(policy);
-  const [values, setValues] = useState<Record<string, string>>(() => ({ ...(presetValues ?? {}) }));
   const fromWallet = presetValues !== undefined && Object.keys(presetValues).length > 0;
 
   if (items.length === 0) {
     return null;
   }
-
-  const setValue = (key: string, value: string) =>
-    setValues((prev) => ({ ...prev, [key]: value }));
 
   return (
     <section
@@ -74,7 +79,7 @@ export const DirectInputSection: React.FC<DirectInputSectionProps> = ({ policy, 
             index={index}
             item={item}
             values={values}
-            onChange={setValue}
+            onChange={onChange}
           />
         ))}
       </ul>
@@ -103,13 +108,7 @@ const DirectInputRow: React.FC<DirectInputRowProps> = ({
   const inputId = `direct-${policyId}-${item.fieldId}-${index}`;
   const docs = getDocsForItem(item);
 
-  const combinedValue =
-    spec?.kind === 'monthRange'
-      ? [values[`${key}.start`], values[`${key}.end`]]
-          .filter(Boolean)
-          .join(' ~ ')
-      : values[key];
-  const { result, label } = getDirectInputResult(combinedValue, item);
+  const { result, label } = getDirectInputResult(rawValueOfItem(item, values), item);
 
   return (
     <li className="rounded-2xl border border-[#DCD7C9] bg-[#FDFCF8] p-4 sm:p-5">

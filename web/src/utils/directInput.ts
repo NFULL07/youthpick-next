@@ -2,8 +2,8 @@ import { DIRECT_INPUT_SPECS, type DirectInputSpec } from '../data/directInputSpe
 import { DIRECT_INPUT_ITEMS, REQUIREMENT_DOCS } from '../data/docRequirements.generated';
 import type { DirectInputItem, RequirementDoc } from '../data/docRequirementTypes';
 import type { CriteriaResult, PolicyItem } from '../types/policy';
-import { evaluateFieldInput, inputSpecForRules } from './ruleEngine';
-import type { RuleInputItem } from './ruleTypes';
+import { evaluateFieldInput, inputSpecForRules, parseRawInput } from './ruleEngine';
+import type { RuleInputItem, RuleInputs } from './ruleTypes';
 
 function isRuleItem(item: DirectInputItem | undefined): item is RuleInputItem {
   return Boolean(item) && Array.isArray((item as Partial<RuleInputItem>).rules);
@@ -77,4 +77,32 @@ export function getDirectInputResult(
     return { result: '?', label: '미입력' };
   }
   return { result: '?', label: '직접 입력함 · 판정 규칙 연결 전' };
+}
+
+/** 직접 입력 칸 하나의 글자. 기간(시작~끝) 칸은 두 값을 이어 붙인다. 카드 판정과 위쪽 조건표가 같은 글자를 쓴다 */
+export function rawValueOfItem(item: DirectInputItem, values: Record<string, string>): string | undefined {
+  const key = inputKeyOfItem(item);
+  if (getInputSpec(item)?.kind === 'monthRange') {
+    return [values[`${key}.start`], values[`${key}.end`]].filter(Boolean).join(' ~ ');
+  }
+  return values[key];
+}
+
+/**
+ * 직접 입력값을 조건표 계산용 입력값으로 바꾼다(검수 규칙이 붙은 항목만).
+ * 값은 화면 메모리에서만 쓰고 어디에도 남기지 않는다.
+ */
+export function directValuesToInputs(items: DirectInputItem[], values: Record<string, string>): RuleInputs {
+  const inputs: RuleInputs = {};
+  for (const item of items) {
+    if (!isRuleItem(item)) continue;
+    const raw = rawValueOfItem(item, values);
+    if (!raw || !raw.trim()) continue;
+    for (const rule of item.rules) {
+      if (inputs[item.inputKey]) break;
+      const parsed = parseRawInput(rule, raw);
+      if (parsed) inputs[item.inputKey] = parsed;
+    }
+  }
+  return inputs;
 }
